@@ -21,6 +21,7 @@ import {
 import { BUILD_INFO } from '../../build-info';
 import { AuthService } from '../../services/auth.service';
 import { BiometricLoginService } from '../../services/biometric-login.service';
+import { CoinRecognizerService } from '../../services/native/coin-recognizer.service';
 import { NativePlatform } from '../../services/native/native-adapters';
 
 const ADMIN_ROUTES = ['/coins/new', '/users/new'];
@@ -44,6 +45,8 @@ const ADMIN_ROUTES = ['/coins/new', '/users/new'];
 export class MenuComponent {
   protected readonly authService = inject(AuthService);
   protected readonly biometricLogin = inject(BiometricLoginService);
+  /** Shows "Recognize Coin" in the iOS app only */
+  protected readonly recognizer = inject(CoinRecognizerService);
   /** Only the mobile app shows it in the menu; null in a browser */
   protected readonly buildInfo = inject(NativePlatform).isNative ? inject(BUILD_INFO) : null;
   protected readonly togglingFaceId = signal(false);

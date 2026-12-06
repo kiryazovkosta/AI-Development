@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { guestGuard } from './guards/guest.guard';
 import { adminGuard } from './guards/admin.guard';
+import { recognizerGuard } from './guards/recognizer.guard';
 
 export const routes: Routes = [
   {
@@ -33,6 +34,12 @@ export const routes: Routes = [
         (m) => m.CommemorativePageComponent
       ),
     canActivate: [authGuard],
+  },
+  {
+    path: 'recognize',
+    loadComponent: () =>
+      import('./components/recognize/recognize-page').then((m) => m.RecognizePageComponent),
+    canActivate: [authGuard, recognizerGuard],
   },
   {
     path: '',

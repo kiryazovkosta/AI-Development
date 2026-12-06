@@ -45,6 +45,9 @@
 <ng-template #items let-place>
   <a class="menu-item" routerLink="/collection" routerLinkActive="active" ariaCurrentWhenActive="page">Home</a>
   <a class="menu-item" routerLink="/commemoratives" routerLinkActive="active" ariaCurrentWhenActive="page">Commemoratives</a>
+  @if (recognizer.supported) {
+    <a class="menu-item" routerLink="/recognize" routerLinkActive="active" ariaCurrentWhenActive="page">Recognize Coin</a>
+  }
   @if (authService.isAdmin()) {
     @if (place === 'bar') {
       <!-- Wide screens: the admin pages sit in one dropdown -->
