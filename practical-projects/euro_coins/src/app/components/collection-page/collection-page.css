@@ -1,3 +1,29 @@
 :host {
   display: block;
 }
+
+/* Bottom left, so it never covers the back-to-top button on the right */
+.recognize-fab {
+  position: fixed;
+  bottom: calc(var(--spacing-lg) + var(--safe-bottom));
+  left: calc(var(--spacing-lg) + var(--safe-left));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-round);
+  background: var(--color-primary);
+  color: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.recognize-fab:active {
+  transform: scale(0.95);
+}
+
+.recognize-fab:focus-visible {
+  outline: 2px solid var(--color-focus, var(--color-primary));
+  outline-offset: 2px;
+}

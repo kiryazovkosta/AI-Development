@@ -1,0 +1,82 @@
+<section class="recognize" aria-labelledby="recognize-title">
+  <h1 id="recognize-title">Recognize Coin</h1>
+
+  @if (modelProblem(); as problem) {
+    <p class="notice" role="status">{{ problem }}</p>
+  } @else {
+    <p class="hint">
+      Photograph the national side of one coin, then fit the coin into the square. Good light and
+      a plain background help. The photo is not saved.
+    </p>
+
+    <div class="actions">
+      <button
+        type="button"
+        class="primary"
+        [disabled]="state() === 'working' || !cameraAvailable()"
+        (click)="recognize('camera')">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        Take Photo
+      </button>
+      <button
+        type="button"
+        class="secondary"
+        [disabled]="state() === 'working'"
+        (click)="recognize('photos')">
+        Choose from Photos
+      </button>
+    </div>
+
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+
+    @if (state() === 'working') {
+      <p class="status" role="status">Recognising…</p>
+    }
+
+    @if (state() === 'done') {
+      <div class="result" aria-live="polite">
+        @if (preview(); as src) {
+          <img class="preview" [src]="src" alt="Your photo" width="160" height="160" />
+        }
+
+        @if (matches().length === 0) {
+          <p class="notice">No coin recognised. Try again closer, in better light.</p>
+        } @else {
+          @if (unsure()) {
+            <p class="notice">Not sure about this one. These are the closest matches:</p>
+          }
+          <ol class="matches">
+            @for (m of matches(); track m.label; let first = $first) {
+              <li class="match" [class.best]="first && !unsure()">
+                <button type="button" class="match-open" (click)="m.open()" [attr.aria-label]="'Details of ' + m.title">
+                  <img class="thumb" [src]="m.thumb" alt="" width="64" height="64" />
+                </button>
+                <div class="match-text">
+                  <span class="match-title">{{ m.title }}</span>
+                  <span class="match-subtitle">{{ m.subtitle }}</span>
+                  <span class="confidence">
+                    <span class="confidence-bar"><span [style.width.%]="m.confidence * 100"></span></span>
+                    {{ m.confidence | percent: '1.0-0' }}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="own-toggle"
+                  [class.owned]="m.owned"
+                  [attr.aria-pressed]="m.owned"
+                  (click)="m.toggle()">
+                  {{ m.owned ? 'In collection' : 'Add' }}
+                </button>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    }
+  }
+</section>
+
+<app-coin-dialog />
+<app-commemorative-dialog />

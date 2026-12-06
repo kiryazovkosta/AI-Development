@@ -6,3 +6,10 @@
     [focusDelay]="1000" />
 
 <app-coin-dialog />
+
+@if (recognizer.supported) {
+  <!-- Opens the camera straight away to recognise a coin -->
+  <a class="recognize-fab" routerLink="/recognize" [queryParams]="{ source: 'camera' }" aria-label="Recognize a coin with the camera">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+  </a>
+}
