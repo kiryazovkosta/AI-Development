@@ -23,7 +23,24 @@ describe('parseCoinLabel', () => {
     });
   });
 
+  it('reads a group of coins with the same design', () => {
+    expect(parseCoinLabel('DE-1c-s1+DE-2c-s1+DE-5c-s1')).toEqual({
+      kind: 'series-group',
+      members: [
+        { kind: 'series', countryCode: 'DE', denomination: '1c', seriesNo: 1 },
+        { kind: 'series', countryCode: 'DE', denomination: '2c', seriesNo: 1 },
+        { kind: 'series', countryCode: 'DE', denomination: '5c', seriesNo: 1 },
+      ],
+    });
+  });
+
+  it('reads a joint issue label', () => {
+    expect(parseCoinLabel('cc-joint-2022')).toEqual({ kind: 'joint-issue', year: 2022 });
+  });
+
   it('rejects anything else', () => {
+    expect(parseCoinLabel('DE-1c-s1+')).toBeNull();
+    expect(parseCoinLabel('DE-1c-s1+cc-joint-2022')).toBeNull();
     expect(parseCoinLabel('BE-3e-s1')).toBeNull();
     expect(parseCoinLabel('be-1e-s1')).toBeNull();
     expect(parseCoinLabel('BE-1e')).toBeNull();

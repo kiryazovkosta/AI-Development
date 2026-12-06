@@ -1,2 +1,4 @@
 Pillow>=10.0
 numpy>=1.24
+# iPhone photos are HEIC
+pillow-heif>=0.18

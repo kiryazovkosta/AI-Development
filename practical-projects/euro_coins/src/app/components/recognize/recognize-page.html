@@ -61,18 +61,47 @@
                     {{ m.confidence | percent: '1.0-0' }}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  class="own-toggle"
-                  [class.owned]="m.owned"
-                  [attr.aria-pressed]="m.owned"
-                  (click)="m.toggle()">
-                  {{ m.owned ? 'In collection' : 'Add' }}
-                </button>
+                @if (m.options.length === 1) {
+                  <button
+                    type="button"
+                    class="own-toggle"
+                    [class.owned]="m.options[0].owned"
+                    [attr.aria-pressed]="m.options[0].owned"
+                    (click)="m.options[0].toggle()">
+                    {{ m.options[0].owned ? 'In collection' : 'Add' }}
+                  </button>
+                } @else {
+                  <!-- These coins look the same in a photo: the user picks the right one -->
+                  <div class="options" role="group" [attr.aria-label]="'Which ' + m.title + '?'">
+                    <span class="options-hint">Same design. Tap the one you have:</span>
+                    @for (o of m.options; track o.name) {
+                      <button
+                        type="button"
+                        class="option"
+                        [class.owned]="o.owned"
+                        [attr.aria-pressed]="o.owned"
+                        (click)="o.toggle()">
+                        {{ o.owned ? '✓ ' : '' }}{{ o.name }}
+                      </button>
+                    }
+                  </div>
+                }
               </li>
             }
           </ol>
         }
+
+        <!-- So nobody has to scroll back up after looking at the results -->
+        <div class="actions after-result">
+          <button
+            type="button"
+            class="primary"
+            [disabled]="!cameraAvailable()"
+            (click)="recognize('camera')">
+            Take another photo
+          </button>
+          <a class="secondary" routerLink="/collection">Back to Home</a>
+        </div>
       </div>
     }
   }

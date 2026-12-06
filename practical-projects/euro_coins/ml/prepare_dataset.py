@@ -12,7 +12,17 @@ Pillow can read). They are copied into the training set as they are and also aug
 
 Class labels (folder names) are what the model returns and what the app parses:
   standard coin series   <ISO>-<denomination>-s<series>   e.g. BE-1e-s3, AD-2c-s1
+  same design, merged    labels joined with "+"            e.g. DE-1c-s1+DE-2c-s1+DE-5c-s1
   EUR 2 commemorative    cc-<commemorative id>             e.g. cc-2025-mc-marquisat-des-baux
+  EUR 2 joint issue      cc-joint-<year>                   e.g. cc-joint-2022 (every country's coin)
+
+Coins that look the same in a photo are one class, because no model can tell them apart:
+  - 1, 2 and 5 cent (all copper, only the size differs, which a cropped photo doesn't show) and
+    10, 20 and 50 cent (all Nordic gold) of one country and series, when the ECB text describes
+    the same design ("1, 2 and 5-cent coins: the oak twig..."; no text means one design too);
+  - the countries' versions of an EUR 2 joint issue ("joint" in the commemorative catalog), which
+    differ only in the country's name.
+The app then lets the user pick the denomination or the country.
 
 Output (git-ignored):
   ml/build/dataset/train/<label>/*.jpg   used for training (Create ML holds out its own validation)
@@ -34,6 +44,7 @@ import argparse
 import json
 import math
 import random
+import re
 import shutil
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -42,6 +53,13 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+
+try:
+    # Lets Pillow open iPhone photos (HEIC); without it they are skipped with a message
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:
+    pass
 
 APP_DIR = Path(__file__).resolve().parent.parent
 PUBLIC_DIR = APP_DIR / 'public'
@@ -64,42 +82,94 @@ PHOTO_SUFFIXES = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif'}
 class CoinClass:
     label: str
     name: str
-    image: Path
+    # One catalog image per coin in the class (several when coins share a design)
+    images: list[Path]
+    # The single-coin labels in the class; real photos may sit in ml/photos/<any of them>/
+    members: list[str]
+
+
+# Denominations whose coins have the same metal and differ only in size
+SAME_METAL = (('1c', '2c', '5c'), ('10c', '20c', '50c'))
+DENOMINATION_ORDER = list(DENOMINATION_NAMES)
+
+
+def design_key(description: str | None) -> str:
+    """The ECB text without the coin's value: "The 2 cent coin shows X" -> "the shows x"."""
+    text = (description or '').lower()
+    text = re.sub(r'\b\d+\s*[- ]?\s*cents?\b', ' ', text)
+    text = re.sub(r'\bcoins?\b', ' ', text)
+    # Spacing and punctuation vary between otherwise identical texts ("coins:First")
+    return ' '.join(re.sub(r'\W+', ' ', text).split())
 
 
 def load_classes(include_commemoratives: bool, only: set[str] | None) -> list[CoinClass]:
-    classes: list[CoinClass] = []
+    # (country, series, metal group, years, design) -> [(denomination, label, image)]
+    groups: dict[tuple, list[tuple[str, str, Path]]] = {}
     catalog = json.loads(COINS_CATALOG.read_text(encoding='utf-8'))
     for coin in catalog['coins']:
         country = coin['countryCode']
+        denomination = coin['denomination']
         if only and country not in only:
             continue
+        metal = next((i for i, g in enumerate(SAME_METAL) if denomination in g), None)
         for series in coin['series']:
             image = series['image']
+            label = f'{country}-{denomination}-s{series["seriesNo"]}'
             if image.startswith('http'):
-                print(f'skipped {country} {coin["denomination"]} series {series["seriesNo"]}: '
-                      'image only in Supabase Storage (run npm run coins:sync first)', file=sys.stderr)
+                print(f'skipped {label}: image only in Supabase Storage '
+                      '(run npm run coins:sync first)', file=sys.stderr)
                 continue
-            label = f'{country}-{coin["denomination"]}-s{series["seriesNo"]}'
-            name = (f'{country} {DENOMINATION_NAMES[coin["denomination"]]} '
-                    f'series {series["seriesNo"]} ({series["years"]})')
-            classes.append(CoinClass(label, name, PUBLIC_DIR / image))
+            if metal is None:
+                key: tuple = (label,)
+            else:
+                key = (country, series['seriesNo'], metal, series['years'],
+                       design_key(coin.get('description')))
+            groups.setdefault(key, []).append((denomination, label, PUBLIC_DIR / image))
+
+    classes: list[CoinClass] = []
+    for members in groups.values():
+        members.sort(key=lambda m: DENOMINATION_ORDER.index(m[0]))
+        first = members[0][1]
+        country, _, series_no = first.split('-')
+        values = '/'.join(DENOMINATION_NAMES[d].split()[0] for d, _, _ in members)
+        unit = DENOMINATION_NAMES[members[0][0]].split()[1]
+        classes.append(CoinClass(
+            '+'.join(label for _, label, _ in members),
+            f'{country} {values} {unit} series {series_no[1:]}',
+            [image for _, _, image in members],
+            [label for _, label, _ in members],
+        ))
 
     if include_commemoratives:
         commemoratives = json.loads(COMMEMORATIVES_CATALOG.read_text(encoding='utf-8'))
+        joint: dict[int, list[dict]] = {}
         for coin in commemoratives['coins']:
             if only and coin['countryCode'] not in only:
+                continue
+            if coin['joint']:
+                joint.setdefault(coin['year'], []).append(coin)
                 continue
             classes.append(CoinClass(
                 f'cc-{coin["id"]}',
                 f'{coin["country"]} 2 euro {coin["year"]}: {coin["feature"]}',
-                PUBLIC_DIR / coin['image'],
+                [PUBLIC_DIR / coin['image']],
+                [f'cc-{coin["id"]}'],
+            ))
+        # One joint issue per year so far; the app finds the coins by year
+        for year, coins in sorted(joint.items()):
+            classes.append(CoinClass(
+                f'cc-joint-{year}',
+                f'2 euro joint issue {year}: {coins[0]["feature"]} ({len(coins)} coins)',
+                [PUBLIC_DIR / c['image'] for c in coins],
+                [f'cc-{c["id"]}' for c in coins],
             ))
 
-    missing = [c for c in classes if not c.image.exists()]
-    for c in missing:
-        print(f'skipped {c.label}: {c.image} not found', file=sys.stderr)
-    return [c for c in classes if c.image.exists()]
+    for c in classes:
+        for image in c.images:
+            if not image.exists():
+                print(f'skipped {image}: not found', file=sys.stderr)
+        c.images = [image for image in c.images if image.exists()]
+    return [c for c in classes if c.images]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -286,11 +356,14 @@ def augment(coin: Image.Image, rng: random.Random, size: int = OUTPUT_SIZE) -> I
 def build_class(job: tuple[CoinClass, int, int, int, Path]) -> int:
     coin_class, per_class, test_per_class, seed, out_dir = job
     rng = random.Random(f'{seed}:{coin_class.label}')
-    sources = [cut_out_coin(coin_class.image)]
+    sources = [cut_out_coin(image) for image in coin_class.images]
 
-    photo_dir = PHOTOS_DIR / coin_class.label
+    # Photos of any coin in the class, or filed under the class label itself
     photos: list[Image.Image] = []
-    if photo_dir.is_dir():
+    for folder in dict.fromkeys([*coin_class.members, coin_class.label]):
+        photo_dir = PHOTOS_DIR / folder
+        if not photo_dir.is_dir():
+            continue
         for p in sorted(photo_dir.iterdir()):
             if p.suffix.lower() in PHOTO_SUFFIXES:
                 try:
@@ -315,8 +388,11 @@ def build_class(job: tuple[CoinClass, int, int, int, Path]) -> int:
                 .save(train_dir / f'photo{i:03}-{j}.jpg', quality=rng.randint(60, 92))
         count += 5
 
-    for i in range(per_class):
-        img = augment(sources[0], rng)
+    # A merged class gets more images (each of its coins appears as often as a single coin
+    # does in a class of its own, up to 3 times as many), so it isn't underrepresented
+    total = per_class * min(len(sources), 3)
+    for i in range(total):
+        img = augment(sources[i % len(sources)], rng)
         img.save(train_dir / f'synthetic{i:03}.jpg', quality=rng.randint(55, 92))
         count += 1
 
@@ -324,7 +400,8 @@ def build_class(job: tuple[CoinClass, int, int, int, Path]) -> int:
         test_dir.mkdir(parents=True, exist_ok=True)
         test_rng = random.Random(f'test:{seed}:{coin_class.label}')
         for i in range(test_per_class):
-            augment(sources[0], test_rng).save(test_dir / f'test{i:02}.jpg', quality=80)
+            source = sources[i % len(sources)]
+            augment(source, test_rng).save(test_dir / f'test{i:02}.jpg', quality=80)
     return count
 
 

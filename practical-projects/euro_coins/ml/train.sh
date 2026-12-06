@@ -31,5 +31,8 @@ fi
 ml/.venv/bin/python -m pip install --quiet --upgrade pip
 ml/.venv/bin/python -m pip install --quiet -r ml/requirements.txt
 
-ml/.venv/bin/python ml/prepare_dataset.py ${prepare_args[@]+"${prepare_args[@]}"}
-swift ml/train.swift ${train_args[@]+"${train_args[@]}"}
+# -u: progress lines appear at once, also when the output goes to a file
+ml/.venv/bin/python -u ml/prepare_dataset.py ${prepare_args[@]+"${prepare_args[@]}"}
+# Compiled with optimisations rather than run in the `swift` interpreter
+swiftc -O ml/train.swift -o ml/build/train
+ml/build/train ${train_args[@]+"${train_args[@]}"}
