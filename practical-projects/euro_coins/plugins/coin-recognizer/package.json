@@ -1,0 +1,19 @@
+{
+  "name": "coin-recognizer",
+  "version": "0.1.0",
+  "description": "Local Capacitor plugin: takes a photo in memory and recognises the euro coin with a Core ML model (iOS only)",
+  "private": true,
+  "license": "UNLICENSED",
+  "files": [
+    "ios/Sources",
+    "Package.swift"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=8.0.0"
+  }
+}

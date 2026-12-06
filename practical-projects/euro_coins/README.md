@@ -129,6 +129,7 @@ The app is packaged as a native Android and iOS app with [Capacitor](https://cap
 - [BUILD_ANDROID.md](BUILD_ANDROID.md): build an APK with Android Studio and install it on a phone
 - [BUILD_IOS.md](BUILD_IOS.md): build with Xcode on a Mac and install on an iPhone (free Apple ID works)
 - [BUILD_IOS_DEVICE.md](BUILD_IOS_DEVICE.md): build, sign and install on an iPhone from the terminal only (`npm run ios:device`), including a Mac without admin rights
+- [TRAIN_MODEL.md](TRAIN_MODEL.md): train the Core ML coin classifier behind the iPhone-only "Recognize Coin" screen (`npm run ml:train`, macOS)
 
 ```bash
 npm run android    # ng build + cap sync android + open Android Studio
