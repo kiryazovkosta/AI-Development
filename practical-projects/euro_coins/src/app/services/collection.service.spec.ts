@@ -338,6 +338,19 @@ describe('CollectionService', () => {
       expect(service.syncError()).toBeNull();
     });
 
+    it('keeps the first series of a coin that got a second one', async () => {
+      // What the database trigger leaves for an owner of the coin before series 2 was added
+      load.and.resolveTo({ data: { owned_coins: ['BE-1e', 'BE-1e@1'] }, error: null });
+      await signIn();
+      expect(service.hasSeries('BE', '1e', 1)).toBeTrue();
+
+      service.toggleSeries('BE', '1e', 2);
+      service.toggleSeries('BE', '1e', 2);
+
+      expect(service.hasCoin('BE', '1e')).toBeTrue();
+      expect(service.hasSeries('BE', '1e', 1)).toBeTrue();
+    });
+
     it('counts a coin as owned when only one of its series is stored', async () => {
       load.and.resolveTo({ data: { owned_coins: ['BE-1e@2'] }, error: null });
       await signIn();
