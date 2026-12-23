@@ -1,8 +1,8 @@
 import { WritableSignal, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AuthService, AuthUser } from './auth.service';
-import { LOAD_RETRY_DELAYS_MS, SAVE_DEBOUNCE_MS } from './collection.service';
 import { CommemorativeService } from './commemorative.service';
+import { LOAD_RETRY_DELAYS_MS, SAVE_DEBOUNCE_MS } from './owned-coins-sync';
 import { SupabaseService } from './supabase.service';
 
 async function settle(): Promise<void> {
@@ -13,7 +13,7 @@ describe('CommemorativeService', () => {
   let service: CommemorativeService;
   let currentUser: WritableSignal<AuthUser | null>;
   let load: jasmine.Spy;
-  let upsert: jasmine.Spy;
+  let change: jasmine.Spy;
   let beforeSignOut: () => Promise<void>;
   const DOWN = { data: null, error: new Error('offline') };
 
@@ -23,7 +23,7 @@ describe('CommemorativeService', () => {
     spyOn(window, 'fetch').and.callFake(async () => new Response('{"coins":[]}'));
     currentUser = signal<AuthUser | null>(null);
     load = jasmine.createSpy('load').and.resolveTo({ data: null, error: null });
-    upsert = jasmine.createSpy('upsert').and.resolveTo({ error: null });
+    change = jasmine.createSpy('change').and.resolveTo({ data: ['a'], error: null });
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -33,8 +33,8 @@ describe('CommemorativeService', () => {
             client: {
               from: () => ({
                 select: () => ({ eq: () => ({ maybeSingle: load }) }),
-                upsert,
               }),
+              rpc: change,
             },
           },
         },
@@ -78,17 +78,20 @@ describe('CommemorativeService', () => {
     service.toggle('a');
     setVisibility('hidden');
     await settle();
-    expect(upsert.calls.mostRecent().args[0].coin_ids).toEqual(['a']);
+    expect(change.calls.mostRecent().args).toEqual([
+      'change_owned_commemoratives',
+      { p_user_id: 'u', p_add: ['a'], p_remove: [] },
+    ]);
     jasmine.clock().tick(SAVE_DEBOUNCE_MS);
     await settle();
-    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(change).toHaveBeenCalledTimes(1);
   });
 
   it('saves before signing out', async () => {
     await signIn();
     service.toggle('a');
     await beforeSignOut();
-    expect(upsert).toHaveBeenCalledTimes(1);
+    expect(change).toHaveBeenCalledTimes(1);
   });
 
   it('recovers from a brief failure while loading', async () => {
@@ -105,7 +108,7 @@ describe('CommemorativeService', () => {
     expect(service.error()).toBe('load');
     service.toggle('a');
     await service.flush();
-    expect(upsert).not.toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
   });
 
   for (const [name, trigger] of [
@@ -125,15 +128,29 @@ describe('CommemorativeService', () => {
 
   it('keeps a change that could not be saved, and saves it later', async () => {
     await signIn();
-    upsert.and.rejectWith(new Error('offline'));
+    change.and.rejectWith(new Error('offline'));
     service.toggle('a');
     await service.flush();
     expect(service.error()).toBe('save');
-    upsert.and.resolveTo({ error: null });
+    change.and.resolveTo({ data: ['a'], error: null });
     window.dispatchEvent(new Event('online'));
     await settle();
-    expect(upsert.calls.mostRecent().args[0].coin_ids).toEqual(['a']);
+    expect(change.calls.mostRecent().args).toEqual([
+      'change_owned_commemoratives',
+      { p_user_id: 'u', p_add: ['a'], p_remove: [] },
+    ]);
     expect(service.error()).toBeNull();
+  });
+
+  it('keeps coins added on another device when saving', async () => {
+    load.and.resolveTo({ data: { coin_ids: ['a'] }, error: null });
+    await signIn();
+    change.and.resolveTo({ data: ['b', 'c'], error: null });
+    service.toggle('a');
+    await service.flush();
+    expect(change.calls.mostRecent().args[1]).toEqual({ p_user_id: 'u', p_add: [], p_remove: ['a'] });
+    expect(service.isOwned('b')).toBeTrue();
+    expect(service.isOwned('a')).toBeFalse();
   });
 
   it('never lets one account see or save the coins of another', async () => {
@@ -144,6 +161,6 @@ describe('CommemorativeService', () => {
     expect(service.isOwned('a')).toBeFalse();
     service.toggle('b');
     await service.flush();
-    expect(upsert).not.toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
   });
 });

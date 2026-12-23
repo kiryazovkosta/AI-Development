@@ -66,6 +66,10 @@ Coin pictures and texts come from the European Central Bank's euro coin pages.
 - Data and images are bundled in `public/assets/commemoratives/` (`catalog.json` + `<year>/<id>.webp` and `-thumb.webp`). Regenerate from the ECB export with `python scripts/build-commemorative-catalog.py <EuroCoins/Commemorative dir> .`.
 - Each user's owned coins are stored in the `owned_commemoratives` table (migration `supabase/migrations/20261125120000_owned_commemoratives.sql`, row-level security: own row only). Run the migration before using the menu.
 
+## Syncing between devices
+
+The same account can be open on several devices. The app sends only the coins that were added or removed, through the database functions `change_owned_coins` and `change_owned_commemoratives`, and reads the collection again when it returns to the foreground. Run `supabase/migrations/20261223120000_change_owned_coins.sql` before deploying a version that uses them; without it changes can't be saved.
+
 ## Technical Stack
 
 | Layer | Technology |
