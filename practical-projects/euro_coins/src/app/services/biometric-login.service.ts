@@ -79,6 +79,12 @@ export class BiometricLoginService {
     }
   }
 
+  /** Replaces the saved password, so signing in with Face ID keeps working */
+  async onPasswordChanged(email: string, password: string): Promise<void> {
+    // With Face ID turned on this saves the new password, as after signing in with it
+    await this.onPasswordSignIn(email, password);
+  }
+
   /** Turns Face ID on and saves the password. Rejects if it can't be saved. */
   async accept(email: string, password: string): Promise<void> {
     const account = normalize(email);

@@ -1,6 +1,7 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { FunctionsHttpError, User } from '@supabase/supabase-js';
+import { WEAK_PASSWORD_MESSAGE } from '../utils/password.utils';
 import { AppLockService } from './native/app-lock.service';
 import { SecureSessionStorage } from './native/secure-session-storage.service';
 import { SupabaseService } from './supabase.service';
@@ -113,6 +114,44 @@ export class AuthService {
     }
   }
 
+  /**
+   * Changes the signed-in user's password. Resolves to null, or to the reason it was refused.
+   * Signing in first proves that the current password is right: a phone or browser left open
+   * must not be enough to take over the account.
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<AuthError | null> {
+    const auth = this.supabase.auth;
+    try {
+      const email = this.currentUserSignal()?.email;
+      if (!email) throw new Error('Sign in again to change your password.');
+
+      const { error: signInError } = await auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      });
+      if (signInError) {
+        const reason = this.parseAuthError(signInError);
+        return reason.code === 'invalid_credentials'
+          ? { ...reason, message: 'Your current password is not correct.' }
+          : reason;
+      }
+
+      const { error } = await auth.updateUser({
+        password: newPassword,
+        // Required when Supabase is set to ask for it
+        current_password: currentPassword,
+      });
+      if (error) throw error;
+    } catch (error: unknown) {
+      return this.parseAuthError(error);
+    }
+
+    // Whoever knew the old password shouldn't stay signed in elsewhere
+    const { error } = await auth.signOut({ scope: 'others' });
+    if (error) console.error('Failed to sign out the other devices:', error);
+    return null;
+  }
+
   async logout(): Promise<void> {
     this.errorSignal.set(null);
     await Promise.race([
@@ -177,7 +216,8 @@ export class AuthService {
         email_exists: 'This email is already registered.',
         email_address_invalid: 'Please enter a valid email address.',
         validation_failed: 'Please enter a valid email address.',
-        weak_password: 'Password must be at least 6 characters.',
+        weak_password: WEAK_PASSWORD_MESSAGE,
+        same_password: 'The new password must be different from the current one.',
         invalid_credentials: 'Invalid email or password.',
         over_request_rate_limit: 'Too many attempts. Please try again later.',
         over_email_send_rate_limit: 'Too many attempts. Please try again later.',

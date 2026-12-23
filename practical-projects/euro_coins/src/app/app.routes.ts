@@ -11,6 +11,12 @@ export const routes: Routes = [
     canActivate: [guestGuard],
   },
   {
+    path: 'account/password',
+    loadComponent: () =>
+      import('./components/change-password/change-password').then((m) => m.ChangePasswordComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'users/new',
     loadComponent: () =>
       import('./components/register/register').then((m) => m.RegisterComponent),

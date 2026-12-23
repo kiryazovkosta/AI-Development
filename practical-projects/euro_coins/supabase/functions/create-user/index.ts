@@ -28,6 +28,9 @@ function apiKey(kind: 'publishable' | 'secret'): string {
   return legacy;
 }
 
+/** Same rules as src/app/utils/password.utils.ts */
+const PASSWORD_RULES = [/^.{8,}$/s, /[a-z]/, /[A-Z]/, /[0-9]/, /[!@#$%^&*()_+\-=[\]{};'\\:"|<>?,./`~]/];
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -55,6 +58,17 @@ Deno.serve(async (req) => {
     return json(
       { code: 'validation_failed', message: 'Email, password and display name are required.' },
       400
+    );
+  }
+
+  if (typeof password !== 'string' || !PASSWORD_RULES.every((rule) => rule.test(password))) {
+    return json(
+      {
+        code: 'weak_password',
+        message:
+          'The password needs at least 8 characters, with a lowercase letter, an uppercase letter, a digit and a symbol.',
+      },
+      422
     );
   }
 

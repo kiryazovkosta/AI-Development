@@ -14,7 +14,7 @@ Each registered user maintains their **own independent collection**. After loggi
 
 | # | Requirement |
 |---|---|
-| FR-1 | Users log in with email and password before accessing their collection. There is no self-registration: an Administrator creates accounts on the **Create user** page, which calls the `create-user` Supabase Edge Function (`supabase/functions/create-user`) |
+| FR-1 | Users log in with email and password before accessing their collection. There is no self-registration: an Administrator creates accounts on the **Create user** page, which calls the `create-user` Supabase Edge Function (`supabase/functions/create-user`). Users can change their own password on the **Change Password** page |
 | FR-2 | Each user's collection is fully isolated — no user can see or modify another's data |
 | FR-3 | The collection displays all 25 countries, each with 8 denomination cards |
 | FR-4 | Each coin card shows a coin image, denomination label, and owned/not-owned state |
@@ -109,6 +109,12 @@ Those policies are what keep each user's collection private (FR-2). To bring the
 npx supabase link --project-ref <project-ref>
 npx supabase db pull
 ```
+
+### Password rules
+
+New passwords need at least 8 characters with a lowercase letter, an uppercase letter, a digit and a symbol. The app checks this in `src/app/utils/password.utils.ts` and the `create-user` function checks it again. For Supabase to enforce it on password changes too, set it in the dashboard under Authentication → Sign In / Providers → Email: minimum length 8, and "Lowercase, uppercase letters, digits and symbols" as the required characters. Existing passwords keep working.
+
+After changing the function, deploy it: `npx supabase functions deploy create-user --project-ref <project-ref>`.
 
 ## Development
 

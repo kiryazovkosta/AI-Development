@@ -93,9 +93,9 @@ describe('MenuComponent', () => {
     expect(root().querySelector('button')).toBeNull();
   });
 
-  it('shows Home, Commemoratives and Sign Out to everyone, in the bar and in the drawer', () => {
-    expect(items('.bar-nav')).toEqual(['Home', 'Commemoratives', 'Sign Out']);
-    expect(items('.drawer-nav')).toEqual(['Home', 'Commemoratives', 'Sign Out']);
+  it('shows the items for everyone, in the bar and in the drawer', () => {
+    expect(items('.bar-nav')).toEqual(['Home', 'Commemoratives', 'Change Password', 'Sign Out']);
+    expect(items('.drawer-nav')).toEqual(['Home', 'Commemoratives', 'Change Password', 'Sign Out']);
   });
 
   it('shows the admin pages to administrators and Face ID where it is available', async () => {
@@ -105,6 +105,7 @@ describe('MenuComponent', () => {
     expect(items('.bar-nav')).toEqual([
       'Home',
       'Commemoratives',
+      'Change Password',
       'Admin',
       'Turn On Face ID',
       'Sign Out',
@@ -113,6 +114,7 @@ describe('MenuComponent', () => {
     expect(items('.drawer-nav')).toEqual([
       'Home',
       'Commemoratives',
+      'Change Password',
       'Add Coin',
       'Create User',
       'Turn On Face ID',

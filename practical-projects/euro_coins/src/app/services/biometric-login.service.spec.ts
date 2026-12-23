@@ -85,6 +85,18 @@ describe('BiometricLoginService', () => {
     expect(login).toHaveBeenCalledOnceWith(EMAIL, 'pw');
   });
 
+  it('replaces the saved password when it is changed', async () => {
+    const service = create();
+    await service.accept(EMAIL, 'old');
+    await service.onPasswordChanged(EMAIL, 'new');
+    expect(device.credentials).toEqual({ email: EMAIL, password: 'new' });
+  });
+
+  it('saves nothing when the password is changed with Face ID turned off', async () => {
+    await create().onPasswordChanged(EMAIL, 'new');
+    expect(device.credentials).toBeNull();
+  });
+
   it('removes a password that Supabase rejects', async () => {
     const service = create();
     await service.accept(EMAIL, 'old');

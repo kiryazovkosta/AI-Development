@@ -48,6 +48,8 @@
   @if (recognizer.supported) {
     <a class="menu-item" routerLink="/recognize" routerLinkActive="active" ariaCurrentWhenActive="page">Recognize Coin</a>
   }
+  <!-- Before the admin pages: after them it would look like one of the drawer's admin items -->
+  <a class="menu-item" routerLink="/account/password" routerLinkActive="active" ariaCurrentWhenActive="page">Change Password</a>
   @if (authService.isAdmin()) {
     @if (place === 'bar') {
       <!-- Wide screens: the admin pages sit in one dropdown -->

@@ -2,11 +2,13 @@ import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { WEAK_PASSWORD_MESSAGE, isStrongPassword } from '../../utils/password.utils';
+import { PasswordRulesComponent } from '../password-rules/password-rules';
 
 @Component({
   selector: 'app-register',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, PasswordRulesComponent],
   templateUrl: './register.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './register.css',
@@ -37,8 +39,8 @@ export class RegisterComponent {
       this.localError.set('Passwords do not match.');
       return;
     }
-    if (this.password().length < 6) {
-      this.localError.set('Password must be at least 6 characters.');
+    if (!isStrongPassword(this.password())) {
+      this.localError.set(WEAK_PASSWORD_MESSAGE);
       return;
     }
 
