@@ -150,7 +150,7 @@ export class OwnedCoinsSync {
   }
 
   /** Picks up changes made on other devices, keeping the ones made here that aren't saved yet */
-  private async refresh(): Promise<void> {
+  async refresh(): Promise<void> {
     const uid = this.loadedUid();
     // A save in progress brings back the latest list itself
     if (uid === null || this.savingSignal()) return;

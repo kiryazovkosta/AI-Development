@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Denomination } from '../models/coin.models';
 import { prepareCoinImages } from '../utils/coin-image.utils';
 import { CoinCatalogService } from './coin-catalog.service';
+import { CollectionService } from './collection.service';
 import { SupabaseService } from './supabase.service';
 
 export const COIN_IMAGES_BUCKET = 'coin-images';
@@ -38,6 +39,7 @@ export class CoinAdminError extends Error {
 export class CoinAdminService {
   private readonly supabase = inject(SupabaseService).client;
   private readonly catalog = inject(CoinCatalogService);
+  private readonly collection = inject(CollectionService);
 
   async addSeries(coin: NewCoinSeries): Promise<void> {
     let images;
@@ -91,14 +93,22 @@ export class CoinAdminService {
       // The new series is saved; only the old one's year range is left as it was
       if (error) {
         console.error('Failed to update the previous series:', error);
-        await this.catalog.reload();
+        await this.reload();
         throw new CoinAdminError(
           'The coin was added, but the years of the previous series could not be updated.'
         );
       }
     }
 
-    await this.catalog.reload();
+    await this.reload();
+  }
+
+  /**
+   * The database marks series 1 as owned for a coin's owners when it gets a second series, so the
+   * collection changes along with the catalog.
+   */
+  private async reload(): Promise<void> {
+    await Promise.all([this.catalog.reload(), this.collection.refresh()]);
   }
 
   private async removeQuietly(paths: string[]): Promise<void> {

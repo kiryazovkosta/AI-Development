@@ -126,6 +126,11 @@ export class CollectionService {
     return this.sync.flush();
   }
 
+  /** Reads the collection again, keeping changes that aren't saved yet */
+  refresh(): Promise<void> {
+    return this.sync.refresh();
+  }
+
   /** Tries the failed load or save again */
   retry(): void {
     this.sync.retry();
